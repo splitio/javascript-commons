@@ -59,6 +59,18 @@ export class SegmentsCacheInRedis implements ISegmentsCacheAsync {
     }
   }
 
+  deregisterSegments(segments: string[]) {
+    if (segments.length) {
+      return Promise.all([
+        this.redis.srem(this.keys.buildRegisteredSegmentsKey(), segments),
+        ...segments.map(name => this.redis.del(this.keys.buildSegmentNameKey(name))),
+        ...segments.map(name => this.redis.del(this.keys.buildSegmentTillKey(name)))
+      ]).then(() => true);
+    } else {
+      return Promise.resolve(true);
+    }
+  }
+
   getRegisteredSegments() {
     return this.redis.smembers(this.keys.buildRegisteredSegmentsKey());
   }

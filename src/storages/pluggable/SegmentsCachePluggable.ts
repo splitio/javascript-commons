@@ -76,6 +76,23 @@ export class SegmentsCachePluggable implements ISegmentsCacheAsync {
   }
 
   /**
+   * Remove the given segment names from the set of registered segments and remove their cached data.
+   * The returned promise is resolved when the operation success,
+   * or rejected if it fails (e.g., wrapper operation fails).
+   */
+  deregisterSegments(segments: string[]) {
+    if (segments.length) {
+      return Promise.all([
+        this.wrapper.removeItems(this.keys.buildRegisteredSegmentsKey(), segments),
+        ...segments.map(name => this.wrapper.del(this.keys.buildSegmentNameKey(name))),
+        ...segments.map(name => this.wrapper.del(this.keys.buildSegmentTillKey(name)))
+      ]).then(() => true);
+    } else {
+      return Promise.resolve();
+    }
+  }
+
+  /**
    * Returns a promise that resolves with the set of registered segments in a list,
    * or rejected if it fails (e.g., wrapper operation fails).
    */

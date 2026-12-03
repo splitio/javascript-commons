@@ -53,6 +53,12 @@ export function segmentChangesUpdaterFactory(
             return updates.some(update => update);
           });
         }).catch(error => {
+          if (error && error.statusCode === 404) {
+            // @TODO Avoid a 404 by deregistering segments once definition updates leave them dereferenced.
+            log.warn(`${LOG_PREFIX_SYNC}Segment ${segmentName} was not found. Deregistering it from storage.`);
+            return Promise.resolve(segments.deregisterSegments([segmentName])).then(() => false);
+          }
+
           if (retries) {
             log.warn(`${LOG_PREFIX_SYNC}Retrying fetch of segment ${segmentName} (attempt #${retries}). Reason: ${error}`);
             return updateSegment(segmentName, noCache, till, fetchOnlyNew, retries - 1);
@@ -62,7 +68,8 @@ export function segmentChangesUpdaterFactory(
     });
   }
   /**
-   * Segments updater returns a promise that resolves with a `false` boolean value if it fails at least to fetch a segment or synchronize it with the storage.
+   * Segments updater returns a promise that resolves with a `false` boolean value if it fails at least to fetch a segment or synchronize it with the storage,
+   * except for segment fetches that fail with a 404 status code, which are deregistered and resolve with `true` to avoid retrying deleted segments.
    * Thus, a false result doesn't imply that SDK_SEGMENTS_ARRIVED was not emitted.
    * Returned promise will not be rejected.
    *

@@ -39,6 +39,16 @@ describe('SEGMENTS CACHE IN MEMORY', () => {
     const segments = cache.getRegisteredSegments();
 
     ['s1', 's2', 's3', 's4'].forEach(s => expect(segments.indexOf(s) !== -1).toBe(true));
+
+    cache.update('s1', ['key1'], [], 10);
+    await cache.deregisterSegments(['s1', 's3']);
+
+    expect(cache.getRegisteredSegments()).toEqual(['s2', 's4']);
+    expect(cache.isInSegment('s1', 'key1')).toBe(false);
+    expect(cache.getChangeNumber('s1')).toBe(undefined);
+
+    await cache.registerSegments(['s1']);
+    expect(cache.getRegisteredSegments()).toEqual(['s2', 's4', 's1']);
   });
 
 });

@@ -47,6 +47,19 @@ describe('SEGMENTS CACHE PLUGGABLE', () => {
     const segments = await cache.getRegisteredSegments();
 
     ['s1', 's2', 's3', 's4'].forEach(s => expect(segments.indexOf(s) !== -1).toBe(true));
+
+    await cache.update('s1', ['key1'], [], 10);
+    await cache.deregisterSegments(['s1', 's3']);
+
+    const remainingSegments = await cache.getRegisteredSegments();
+    expect(remainingSegments).toHaveLength(2);
+    expect(remainingSegments).toContain('s2');
+    expect(remainingSegments).toContain('s4');
+    expect(await cache.isInSegment('s1', 'key1')).toBe(false);
+    expect(await cache.getChangeNumber('s1')).toBe(undefined);
+
+    await cache.registerSegments(['s1']);
+    expect(await cache.getRegisteredSegments()).toContain('s1');
   });
 
 });

@@ -28,6 +28,7 @@ export abstract class AbstractMySegmentsCacheSync implements ISegmentsCacheSync 
 
   // No-op. Not used in client-side.
   registerSegments(): boolean { return false; }
+  deregisterSegments(): boolean { return false; }
   update() { return false; }
 
   /**

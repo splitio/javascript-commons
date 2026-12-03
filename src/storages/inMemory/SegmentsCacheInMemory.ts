@@ -36,18 +36,21 @@ export class SegmentsCacheInMemory implements ISegmentsCacheSync {
     this.segmentChangeNumber = {};
   }
 
-  private _registerSegment(name: string) {
-    if (!this.segmentCache[name]) {
-      this.segmentCache[name] = new Set<string>();
-    }
+  registerSegments(names: string[]) {
+    names.forEach((name) => {
+      if (!this.segmentCache[name]) {
+        this.segmentCache[name] = new Set<string>();
+      }
+    });
 
     return true;
   }
 
-  registerSegments(names: string[]) {
-    for (let i = 0; i < names.length; i++) {
-      this._registerSegment(names[i]);
-    }
+  deregisterSegments(names: string[]) {
+    names.forEach((name) => {
+      delete this.segmentCache[name];
+      delete this.segmentChangeNumber[name];
+    });
 
     return true;
   }
