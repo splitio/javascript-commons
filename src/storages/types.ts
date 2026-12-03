@@ -55,6 +55,7 @@ export interface IPluggableStorageWrapper {
    * The promise rejects if the operation fails.
    */
   getAndSet: (key: string, value: string) => Promise<string | null>
+  // @TODO SegmentsCachePluggable::deregisterSegments uses it to delete a set
   /**
    * Removes the specified item by `key`.
    *

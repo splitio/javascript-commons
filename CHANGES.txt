@@ -1,4 +1,4 @@
-3.3.1 (December 3, 2026)
+3.3.1 (December 7, 2026)
  - Bugfix - Updated segment synchronization to deregister a segment when its fetch returns 404 (segments dereferenced from definitions and deleted), preventing `syncAll` from retrying indefinitely. If the segment is registered again, it is fetched from scratch.
 
 3.3.0 (November 26, 2026)
