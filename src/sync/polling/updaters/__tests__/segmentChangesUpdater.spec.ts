@@ -104,6 +104,55 @@ describe('segmentChangesUpdater', () => {
     expect(segmentsEmitSpy).toBeCalledWith(SDK_SEGMENTS_ARRIVED, { type: SEGMENTS_UPDATE, names: [] });
   });
 
+  test.each([
+    { statusCode: 404, expected: true },
+    { statusCode: 500, expected: false }
+  ])('returns $expected when a segment fetch fails with status code $statusCode', async ({ statusCode, expected }) => {
+    const mockSegmentChangesFetcher: ISegmentChangesFetcher = jest.fn().mockRejectedValue({ statusCode });
+    const segmentChangesUpdater = segmentChangesUpdaterFactory(
+      loggerMock,
+      mockSegmentChangesFetcher,
+      segments,
+      readinessManager
+    );
+
+    await expect(segmentChangesUpdater(undefined, 'test-segment')).resolves.toBe(expected);
+  });
+
+  test('emits SDK_SEGMENTS_ARRIVED without retrying an initial 404', async () => {
+    const mockSegmentChangesFetcher: ISegmentChangesFetcher = jest.fn().mockRejectedValue({ statusCode: 404 });
+    const segmentChangesUpdater = segmentChangesUpdaterFactory(
+      loggerMock,
+      mockSegmentChangesFetcher,
+      segments,
+      readinessManager,
+      1000,
+      1
+    );
+
+    await expect(segmentChangesUpdater(undefined, 'test-segment')).resolves.toBe(true);
+
+    expect(mockSegmentChangesFetcher).toHaveBeenCalledTimes(1);
+    expect(loggerMock.warn).toHaveBeenCalledWith('sync: Segment test-segment was not found. Skipping it for this synchronization cycle.');
+    expect(segmentsEmitSpy).toHaveBeenCalledTimes(1);
+    expect(segmentsEmitSpy).toBeCalledWith(SDK_SEGMENTS_ARRIVED, { type: SEGMENTS_UPDATE, names: [] });
+  });
+
+  test('returns false when another segment fails with a non-404 error', async () => {
+    const mockSegmentChangesFetcher: ISegmentChangesFetcher = jest.fn((since, segmentName) => {
+      return Promise.reject({ statusCode: segmentName === 'missing-segment' ? 404 : 500 });
+    });
+    const segmentChangesUpdater = segmentChangesUpdaterFactory(
+      loggerMock,
+      mockSegmentChangesFetcher,
+      segments,
+      readinessManager
+    );
+    segments.registerSegments(['missing-segment', 'failing-segment']);
+
+    await expect(segmentChangesUpdater()).resolves.toBe(false);
+  });
+
   test('test with empty segments - should still emit SEGMENTS_UPDATE metadata', async () => {
     const segmentName = 'empty-segment';
     const segmentChange: ISegmentChangesResponse = {
