@@ -342,7 +342,11 @@ export function pushManagerFactory(
       },
       // [Only for client-side]
       remove(userKey: string) {
-        delete clients[userKey];
+        const client = clients[userKey];
+        if (client) {
+          client.worker.stop();
+          delete clients[userKey];
+        }
       }
     }
   );
