@@ -53,8 +53,9 @@ export function segmentChangesUpdaterFactory(
             return updates.some(update => update);
           });
         }).catch(error => {
+          // 404 caused by dereferenced segment is non-retriable and is handled as a successful update with no changes (returning false)
           if (error && error.statusCode === 404) {
-            // @TODO Avoid a 404 by deregistering segments once definition updates leave them dereferenced.
+            // @TODO Avoid the 404 by deregistering segments once definition updates leave them dereferenced
             log.warn(`${LOG_PREFIX_SYNC}Segment ${segmentName} was not found. Skipping it for this synchronization cycle.`);
             return false;
           }
