@@ -280,4 +280,96 @@ describe('authProviderFactory', () => {
     const result = await promise;
     expect(result).toEqual(staleCred);
   });
+
+  describe('user keys (`key` query params)', () => {
+    const BASE_URL = 'https://auth.split.io/api/api/v3/auth?capabilities=config,aiconfig';
+    const urlOfCall = (splitHttpClient: jest.Mock, i: number) => (splitHttpClient.mock.calls[i] as any[])[0];
+
+    test('no `key` params when user keys are not provided (server-side)', async () => {
+      const splitHttpClient = mockSplitHttpClient();
+      const provider = authProviderFactory(mockSettings, splitHttpClient, mockTelemetryTracker);
+
+      await provider.credential();
+      expect(urlOfCall(splitHttpClient, 0)).toBe(BASE_URL);
+    });
+
+    test('sends one `key` param per unique user key, sorted and URI-encoded', async () => {
+      const splitHttpClient = mockSplitHttpClient();
+      const provider = authProviderFactory(mockSettings, splitHttpClient, mockTelemetryTracker);
+
+      await provider.credential(['user/2', 'user%1', 'user/2']);
+      expect(urlOfCall(splitHttpClient, 0)).toBe(BASE_URL + '&key=user%251&key=user%2F2');
+    });
+
+    test('reuses the cached credential for the same set of keys (in any order) and for calls without keys', async () => {
+      const splitHttpClient = mockSplitHttpClient();
+      const provider = authProviderFactory(mockSettings, splitHttpClient, mockTelemetryTracker);
+
+      const cred = await provider.credential(['a', 'b']);
+      expect(await provider.credential(['b', 'a'])).toBe(cred);
+      expect(await provider.credential()).toBe(cred);
+      expect(splitHttpClient).toHaveBeenCalledTimes(1);
+    });
+
+    test('refetches when the set of keys changes, and later calls without keys use the latest keys', async () => {
+      const splitHttpClient = mockSplitHttpClient();
+      const provider = authProviderFactory(mockSettings, splitHttpClient, mockTelemetryTracker);
+
+      await provider.credential(); // e.g., a secure HTTP request before the first SSE authentication
+      await provider.credential(['a']);
+      await provider.credential(['a', 'b']);
+      expect(splitHttpClient).toHaveBeenCalledTimes(3);
+      expect(urlOfCall(splitHttpClient, 1)).toBe(BASE_URL + '&key=a');
+      expect(urlOfCall(splitHttpClient, 2)).toBe(BASE_URL + '&key=a&key=b');
+
+      provider.invalidate();
+      await provider.credential();
+      expect(urlOfCall(splitHttpClient, 3)).toBe(BASE_URL + '&key=a&key=b');
+    });
+
+    test('if keys change while a fetch is in flight, refetches for the latest keys', async () => {
+      const splitHttpClient = mockSplitHttpClient();
+      const provider = authProviderFactory(mockSettings, splitHttpClient, mockTelemetryTracker);
+
+      const promiseA = provider.credential(['a']);
+      const promiseAB = provider.credential(['a', 'b']); // reuses the in-flight fetch
+      const [credA, credAB] = await Promise.all([promiseA, promiseAB]);
+
+      expect(credA).toBe(credAB);
+      expect(splitHttpClient).toHaveBeenCalledTimes(2);
+      expect(urlOfCall(splitHttpClient, 0)).toBe(BASE_URL + '&key=a');
+      expect(urlOfCall(splitHttpClient, 1)).toBe(BASE_URL + '&key=a&key=b');
+      expect(await provider.credential()).toBe(credAB); // cached for the latest keys
+    });
+
+    test('callers for different keys settle when the in-flight fetch fails after stop()', async () => {
+      let rejectFetch: (err: any) => void;
+      const splitHttpClient = jest.fn(() => new Promise((_, reject) => { rejectFetch = reject; }));
+      const provider = authProviderFactory(mockSettings, splitHttpClient as any, mockTelemetryTracker);
+
+      const promiseA = provider.credential(['a']);
+      const promiseAB = provider.credential(['a', 'b']); // reuses the in-flight fetch
+      provider.stop();
+      rejectFetch!(networkError());
+
+      await expect(promiseA).rejects.toThrow();
+      await expect(promiseAB).rejects.toThrow();
+      expect(splitHttpClient).toHaveBeenCalledTimes(1);
+    });
+
+    test('keys changing drops the cached credential, so stop() rejects instead of falling back to it', async () => {
+      const splitHttpClient = jest.fn()
+        .mockResolvedValueOnce({ ok: true, status: 200, json: () => Promise.resolve(makeJwtCredential()), text: () => Promise.resolve('') })
+        .mockRejectedValue(networkError());
+      const provider = authProviderFactory(mockSettings, splitHttpClient as any, mockTelemetryTracker);
+
+      await provider.credential(['a']);
+      const promiseAB = provider.credential(['a', 'b']); // fails and schedules a retry
+      await new Promise(r => setTimeout(r, 5));
+      provider.stop();
+
+      await expect(promiseAB).rejects.toThrow();
+      expect(splitHttpClient).toHaveBeenCalledTimes(2);
+    });
+  });
 });

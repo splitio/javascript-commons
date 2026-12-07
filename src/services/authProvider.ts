@@ -13,16 +13,32 @@ function isExpired(credential: IJwtCredential): boolean {
   return Date.now() / 1000 + SKEW_SECONDS >= credential.decodedToken.exp;
 }
 
+/**
+ * Builds the `key` query params for the `/api/v3/auth` endpoint: one `&key=<userKey>` per unique user key,
+ * sorted so that the same set of keys always maps to the same query.
+ */
+function userKeysToQueryParams(userKeys: string[]): string {
+  return userKeys
+    .filter((userKey, index) => userKeys.indexOf(userKey) === index)
+    .sort()
+    .map(userKey => '&key=' + encodeURIComponent(userKey))
+    .join('');
+}
+
 function noCachedCredentialError() {
   return new Error(LOG_PREFIX_SYNC_AUTH + 'stopped without a cached credential');
 }
 
 export interface IAuthProvider {
   /**
-   * Returns the cached credential, or fetches a new one if there isn't one cached or it's expired,
+   * Returns the cached credential, or fetches a new one if there isn't one cached, it's expired, or the user keys changed,
    * retrying with backoff on recoverable errors. Used by `secureSplitHttpClient` and `serviceApi.fetchAuth`.
+   *
+   * @param userKeys - optional set of user keys, sent as `key` query params to the `/api/v3/auth` endpoint so that the
+   * credential covers their membership channels. Only provided in client-side (undefined in server-side).
+   * It is remembered, so that subsequent calls without `userKeys` (e.g., by `secureSplitHttpClient`) reuse the same credential.
    */
-  credential(): Promise<IJwtCredential>;
+  credential(userKeys?: string[]): Promise<IJwtCredential>;
   /**
    * Invalidates/clears the cached credential. Used by `secureSplitHttpClient` in the special case of 401 error,
    * and by `serviceApi.fetchAuth` to force a credential/token refresh.
@@ -39,8 +55,11 @@ export function authProviderFactory(settings: ISettings, splitHttpClient: ISplit
 
   const { urls, log } = settings;
 
+  // `key` query params of the latest user keys. The cached credential, if any, is for these keys.
+  let userKeysQueryParams = '';
+
   const fetchAuth = fetchAuthFactory(() => {
-    let url = `${urls.auth}/api/v3/auth?capabilities=config,aiconfig`;
+    let url = `${urls.auth}/api/v3/auth?capabilities=config,aiconfig${userKeysQueryParams}`;
     return splitHttpClient(url, undefined, telemetryTracker.trackHttp(TOKEN), false, true);
   });
   const backoff = new Backoff(fetchCredential);
@@ -50,7 +69,15 @@ export function authProviderFactory(settings: ISettings, splitHttpClient: ISplit
   let stopped = false;
 
   function fetchCredential(): Promise<IJwtCredential> {
+    const queryParams = userKeysQueryParams;
+
     return fetchAuth().then((credential: IJwtCredential) => {
+      // User keys changed while in flight: refetch for the latest keys, as part of the same in-flight promise
+      if (queryParams !== userKeysQueryParams && !stopped) {
+        backoff.reset();
+        return fetchCredential();
+      }
+
       log.info(LOG_PREFIX_SYNC_AUTH + 'credential fetched successfully');
       cachedCredential = credential;
       inFlightPromise = undefined;
@@ -73,7 +100,15 @@ export function authProviderFactory(settings: ISettings, splitHttpClient: ISplit
   }
 
   return {
-    credential(): Promise<IJwtCredential> {
+    credential(userKeys?: string[]): Promise<IJwtCredential> {
+      if (userKeys) {
+        const queryParams = userKeysToQueryParams(userKeys);
+        if (queryParams !== userKeysQueryParams) {
+          userKeysQueryParams = queryParams;
+          cachedCredential = undefined;
+        }
+      }
+
       if (cachedCredential && !isExpired(cachedCredential)) {
         return Promise.resolve(cachedCredential);
       }
