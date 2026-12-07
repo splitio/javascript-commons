@@ -185,10 +185,7 @@ export function definitionChangesUpdaterFactory(
             updatedRBSNames = rbSegments.update(updated, removed, definitionChanges.rbs.till);
           }
 
-          return Promise.all([updatedDefinitions, updatedRBSNames,
-            // @TODO if at least 1 segment fetch fails due to 404 and other segments are updated in the storage, SDK_UPDATE is not emitted
-            segments.registerSegments(setToArray(usedSegments))
-          ]).then(([updatedDefinitions, updatedRBSNames]) => {
+          return Promise.all([updatedDefinitions, updatedRBSNames, segments.registerSegments(setToArray(usedSegments))]).then(([updatedDefinitions, updatedRBSNames]) => {
             if (storage.save) storage.save();
 
             startingUp = false;
@@ -211,8 +208,7 @@ export function definitionChangesUpdaterFactory(
             }
             return true;
           });
-        })
-        .catch(error => {
+        }).catch(error => {
           if (startingUp && retriesOnFailureBeforeReady > retry) {
             retry += 1;
             log.warn(SYNC_FETCH_RETRY, [definitionChangesFetcher.type, retry, error]);
