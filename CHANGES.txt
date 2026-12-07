@@ -1,3 +1,7 @@
+3.3.1 (December 7, 2026)
+ - Updated the `/api/v3/auth` request in client-side to include the user keys as `key` query params.
+ - Bugfix - Updated segment synchronization to skip a segment for the current synchronization cycle when its fetch returns 404 (segments dereferenced from definitions and deleted), preventing `syncAll` from retrying indefinitely.
+
 3.3.0 (November 26, 2026)
  - Added /api/v1/memberships endpoint of configs subdomain.
  - Updated single sync and streaming modes to retry with backoff, so that the SDK recovers from a failed fetch without waiting for a push notification or a reconnection.
