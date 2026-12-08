@@ -1,3 +1,6 @@
+3.3.2 (December 9, 2026)
+ - Updated the InLocalStorage `wrapper` adapter to skip persisting the cache when there are no changes, reducing work on page load for large caches (e.g., IndexedDB or AsyncStorage wrappers).
+
 3.3.1 (December 7, 2026)
  - Updated the `/api/v3/auth` request in client-side to include the user keys as `key` query params.
  - Bugfix - Updated segment synchronization to skip a segment for the current synchronization cycle when its fetch returns 404 (segments dereferenced from definitions and deleted), preventing `syncAll` from retrying indefinitely.

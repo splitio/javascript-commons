@@ -10,7 +10,11 @@ import SplitIO from '../../../types/splitio';
 import { StorageAdapter } from '../types';
 
 const DEFAULT_CACHE_EXPIRATION_IN_DAYS = 10;
-const MILLIS_IN_A_DAY = 86400000;
+export const MILLIS_IN_A_DAY = 86400000;
+
+export function getCacheExpirationInDays(options: SplitIO.InLocalStorageOptions) {
+  return isFiniteNumber(options.expirationDays) && options.expirationDays >= 1 ? options.expirationDays : DEFAULT_CACHE_EXPIRATION_IN_DAYS;
+}
 
 /**
  * Validates if cache should be cleared and sets the cache `hash` if needed.
@@ -23,7 +27,7 @@ function validateExpiration(options: SplitIO.InLocalStorageOptions, storage: Sto
   // Check expiration
   const lastUpdatedTimestamp = parseInt(storage.getItem(keys.buildLastUpdatedKey()) as string, 10);
   if (!isNaNNumber(lastUpdatedTimestamp)) {
-    const cacheExpirationInDays = isFiniteNumber(options.expirationDays) && options.expirationDays >= 1 ? options.expirationDays : DEFAULT_CACHE_EXPIRATION_IN_DAYS;
+    const cacheExpirationInDays = getCacheExpirationInDays(options);
     const expirationTimestamp = currentTimestamp - MILLIS_IN_A_DAY * cacheExpirationInDays;
     if (lastUpdatedTimestamp < expirationTimestamp) {
       log.info(LOG_PREFIX + 'Cache expired more than ' + cacheExpirationInDays + ' days ago. Cleaning up cache');
