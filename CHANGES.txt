@@ -39,6 +39,9 @@
  - Removed the misleading warning log 'No listeners for SDK_READY event detected', since users can use the `whenReady` method to wait for the SDK to be ready.
  - BREAKING CHANGES: Renamed some types and modules, and updated the signatures of others for clarity and reusability.
 
+2.13.2 (December 9, 2026)
+ - Updated the InLocalStorage `wrapper` adapter to skip persisting the cache when there are no changes, reducing work on page load for large caches (e.g., IndexedDB or AsyncStorage wrappers).
+
 2.13.1 (October 7, 2026)
  - Updated the 'LOCALSTORAGE' storage to batch the writes of flag sets and traffic type/segment counters when storing feature flags, reducing the time of cold initializations.
 
