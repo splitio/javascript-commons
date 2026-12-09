@@ -14,17 +14,19 @@ import { STORAGE_LOCALSTORAGE } from '../../utils/constants';
 import { shouldRecordTelemetry, TelemetryCacheInMemory } from '../inMemory/TelemetryCacheInMemory';
 import { UniqueKeysCacheInMemoryCS } from '../inMemory/UniqueKeysCacheInMemoryCS';
 import { getMatching } from '../../utils/key';
-import { validateCache } from './validateCache';
+import { getCacheExpirationInDays, MILLIS_IN_A_DAY, validateCache } from './validateCache';
 import { ILogger } from '../../logger/types';
 import SplitIO from '../../../types/splitio';
 import { storageAdapter } from './storageAdapter';
 
-function validateStorage(log: ILogger, prefix: string, wrapper?: SplitIO.StorageWrapper): StorageAdapter | undefined {
+function validateStorage(log: ILogger, prefix: string, keys: KeyBuilderCS, options: SplitIO.InLocalStorageOptions): StorageAdapter | undefined {
+  const { wrapper } = options;
   if (wrapper) {
     if (isValidStorageWrapper(wrapper)) {
       return isWebStorage(wrapper) ?
         wrapper as StorageAdapter: // localStorage and sessionStorage don't need adapter
-        storageAdapter(log, prefix, wrapper);
+        // Persist `lastUpdated` alone at most every 10% of the expiration period, capped to 1 day
+        storageAdapter(log, prefix, wrapper, keys.buildLastUpdatedKey(), MILLIS_IN_A_DAY * Math.min(getCacheExpirationInDays(options) * 0.1, 1));
     }
     log.warn(LOG_PREFIX + 'Invalid storage provided. Falling back to LocalStorage API');
   }
@@ -44,11 +46,11 @@ export function InLocalStorage(options: SplitIO.InLocalStorageOptions = {}): ISt
   function InLocalStorageCSFactory(params: IStorageFactoryParams): IStorageSync {
     const { settings, settings: { log, scheduler: { impressionsQueueSize, eventsQueueSize } } } = params;
 
-    const storage = validateStorage(log, prefix, options.wrapper);
-    if (!storage) return InMemoryStorageCSFactory(params);
-
     const matchingKey = getMatching(settings.core.key);
     const keys = new KeyBuilderCS(prefix, matchingKey);
+
+    const storage = validateStorage(log, prefix, keys, options);
+    if (!storage) return InMemoryStorageCSFactory(params);
 
     const definitions = new DefinitionsCacheInLocal(settings, keys, storage);
     const rbSegments = new RBSegmentsCacheInLocal(settings, keys, storage);
