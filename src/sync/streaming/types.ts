@@ -46,6 +46,10 @@ export interface IPushEventEmitter extends SplitIO.IEventEmitter {
  * PushManager
  */
 export interface IPushManager extends ITask, IPushEventEmitter {
+  // Pause/resume push mode, independently of `start/stop` (SDK lifecycle): connected only if started and not paused.
+  // Used to close the streaming connection while the SDK shouldn't use the network, e.g., when the app is in background.
+  pause(): void,
+  resume(): void,
   // Methods used in client-side, to support multiple clients
   add(userKey: string, mySegmentsSyncTask: IMySegmentsSyncTask): void,
   remove(userKey: string): void
