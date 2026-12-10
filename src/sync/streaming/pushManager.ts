@@ -64,12 +64,16 @@ export function pushManagerFactory(
   // [Only for client-side] variable to flag that a new client was added. It is needed to reconnect streaming.
   let connectForNewClient = false;
 
-  // flag that indicates if `stop/disconnectPush` was called, either by the SyncManager, when the client is destroyed, or due to a PUSH_NON_RETRYABLE_ERROR error.
+  // flag that indicates if `disconnectPush` was called, either by `stop` (e.g., SyncManager stopped when the client is destroyed), `pause` (e.g., app transitions to background), or due to a PUSH_NON_RETRYABLE_ERROR error.
   // It is used to halt the `connectPush` process if it was in progress.
   let disconnected: boolean | undefined;
   // flag that indicates a PUSH_NON_RETRYABLE_ERROR, condition with which starting pushManager again is ignored.
   // true if STREAMING_DISABLED control event, or 'pushEnabled: false', or non-recoverable SSE or Auth errors.
   let disabled: boolean | undefined; // `disabled` implies `disconnected === true`
+  // flags set by `start/stop` (SDK lifecycle) and `pause/resume` (e.g., app transitions to background/foreground) respectively.
+  // Push mode is connected only if started and not paused.
+  let started: boolean | undefined;
+  let paused: boolean | undefined;
 
   /** PushManager functions related to initialization */
 
@@ -77,6 +81,7 @@ export function pushManagerFactory(
 
   let timeoutIdTokenRefresh: ReturnType<typeof setTimeout>;
   let timeoutIdSseOpen: ReturnType<typeof setTimeout>;
+  let timeoutIdConnect: ReturnType<typeof setTimeout>; // [Only for server-side] `connectPush` call scheduled on start
 
   function scheduleTokenRefreshAndSse(authData: IJwtCredential) {
     // clear scheduled tasks if exist
@@ -103,9 +108,8 @@ export function pushManagerFactory(
   }
 
   function connectPush() {
-    // Guard condition in case `stop/disconnectPush` has been called (e.g., calling SDK destroy, or app signal close/background)
+    // Guard condition in case `disconnectPush` has been called, either by `stop` (e.g., SDK destroyed), `pause` (e.g., app transitions to background), or due to a PUSH_NON_RETRYABLE_ERROR error
     if (disconnected) return;
-    // @TODO distinguish log for 'Connecting' (1st time) and 'Re-connecting'
     log.info(STREAMING_CONNECTING);
     disconnected = false;
 
@@ -154,6 +158,7 @@ export function pushManagerFactory(
 
     if (timeoutIdTokenRefresh) clearTimeout(timeoutIdTokenRefresh);
     if (timeoutIdSseOpen) clearTimeout(timeoutIdSseOpen);
+    if (timeoutIdConnect) clearTimeout(timeoutIdConnect);
     connectPushRetryBackoff.reset();
 
     stopWorkers();
@@ -186,6 +191,10 @@ export function pushManagerFactory(
   /** Fallback to polling with retry due to recoverable SSE and Authentication errors */
 
   pushEmitter.on(PUSH_RETRYABLE_ERROR, function handleRetryableError() { // HTTP or network error in SSE connection
+    // Defensive guard: ignore errors after `stop/pause`, to not fall back to polling (e.g., after the SDK is destroyed or the app is in background) nor schedule a reconnection.
+    // Known EventSource implementations don't emit errors after `close`, but custom polyfills might, and `fetchAuth` errors are already ignored after `stop/pause`.
+    if (disconnected) return;
+
     // SSE connection is closed to avoid repeated errors due to retries
     sseClient.close();
 
@@ -295,25 +304,40 @@ export function pushManagerFactory(
     // Expose Event Emitter functionality and Event constants
     Object.create(pushEmitter),
     {
-      // Stop/pause push mode.
+      // Stop push mode.
       // It doesn't emit events. Neither PUSH_SUBSYSTEM_DOWN to start polling.
       stop() {
+        started = false;
         disconnectPush(); // `handleNonRetryableError` cannot be used as `stop`, because it emits PUSH_SUBSYSTEM_DOWN event, which starts polling.
-        if (userKey) this.remove(userKey); // Necessary to properly resume streaming in client-side (e.g., RN SDK transition to foreground).
+        if (userKey) this.remove(userKey); // Necessary to reconnect on `start/resume` in client-side, since `add` reconnects only for new user keys.
       },
 
-      // Start/resume push mode.
+      // Start push mode.
       // It eventually emits PUSH_SUBSYSTEM_DOWN, that starts polling, or PUSH_SUBSYSTEM_UP, that executes a syncAll
       start() {
-        // Guard condition to avoid calling `connectPush` again if the `start` method is called multiple times or if push has been disabled.
-        if (disabled || disconnected === false) return;
+        started = true;
+        // Guard condition to avoid calling `connectPush` if paused, or again if the `start` method is called multiple times, or if push has been disabled.
+        if (paused || disabled || disconnected === false) return;
         disconnected = false;
 
         if (userKey) this.add(userKey, pollingManager.segmentsSyncTask); // client-side
-        else setTimeout(connectPush); // server-side runs in next cycle as in client-side, for consistency with client-side
+        else timeoutIdConnect = setTimeout(connectPush, 0); // server-side runs in next cycle as in client-side, for consistency with client-side
       },
 
-      // true/false if start or stop was called last respectively
+      // Pause push mode, e.g., when the app transitions to background. Like `stop`, but `start` is deferred until `resume` is called.
+      pause() {
+        paused = true;
+        disconnectPush();
+        if (userKey) this.remove(userKey); // Necessary to reconnect on `start/resume` in client-side, since `add` reconnects only for new user keys.
+      },
+
+      // Resume push mode, e.g., when the app transitions to foreground. Like `start`, but no effect if not paused or not started.
+      resume() {
+        paused = false;
+        if (started) this.start();
+      },
+
+      // true if connected or connecting, i.e., started, not paused and not disabled
       isRunning() {
         return disconnected === false;
       },
