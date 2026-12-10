@@ -108,9 +108,8 @@ export function pushManagerFactory(
   }
 
   function connectPush() {
-    // Guard condition in case `stop/disconnectPush` has been called (e.g., calling SDK destroy, or app signal close/background)
+    // Guard condition in case `disconnectPush` has been called, either by `stop` (e.g., SDK destroyed), `pause` (e.g., app transitions to background), or due to a PUSH_NON_RETRYABLE_ERROR error
     if (disconnected) return;
-    // @TODO distinguish log for 'Connecting' (1st time) and 'Re-connecting'
     log.info(STREAMING_CONNECTING);
     disconnected = false;
 
@@ -192,7 +191,8 @@ export function pushManagerFactory(
   /** Fallback to polling with retry due to recoverable SSE and Authentication errors */
 
   pushEmitter.on(PUSH_RETRYABLE_ERROR, function handleRetryableError() { // HTTP or network error in SSE connection
-    // Ignore errors after `stop/pause` (e.g., emitted by an EventSource polyfill after closing the connection), to not reconnect nor fall back to polling
+    // Defensive guard: ignore errors after `stop/pause`, to not fall back to polling (e.g., after the SDK is destroyed or the app is in background) nor schedule a reconnection.
+    // Known EventSource implementations don't emit errors after `close`, but custom polyfills might, and `fetchAuth` errors are already ignored after `stop/pause`.
     if (disconnected) return;
 
     // SSE connection is closed to avoid repeated errors due to retries
