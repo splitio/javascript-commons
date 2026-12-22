@@ -5,10 +5,9 @@
  * Requires a CJS build (`npm run build:cjs`) and a fixture (`node scripts/bench-cache/gen-fixture.js > fixture.json`).
  * Usage: node scripts/bench-cache/bench.js <fixture.json> [runs=30]
  *
- * Baseline uses the real SDK code path (InLocalStorage + storageAdapter + DefinitionsCacheInLocal).
- * The other variants are prototypes applied to the persisted blob, to estimate gains before changing src:
- *   - single:  definitions stored as nested JSON objects instead of escaped JSON strings
- *   - compact: definitions without null/default fields (restored by `expand` on read)
+ * Populates a cache through the real SDK code path (InLocalStorage + storageAdapter + DefinitionsCacheInLocal), and
+ * compares it with the legacy format (uncompacted definitions), built by replacing the persisted definitions with the
+ * original ones. Both are loaded and read through the real SDK code path, which also reads legacy caches.
  */
 const fs = require('fs');
 const path = require('path');
@@ -60,52 +59,6 @@ function timeSync(fn) {
   return median(samples);
 }
 
-// ---------- prototype compact/expand (bench only) ----------
-const MATCHER_DATA = ['userDefinedSegmentMatcherData', 'whitelistMatcherData', 'unaryNumericMatcherData', 'betweenMatcherData', 'dependencyMatcherData', 'booleanMatcherData', 'stringMatcherData'];
-
-function compact(def) {
-  const d = Object.assign({}, def);
-  if (d.trafficAllocation === 100) { delete d.trafficAllocation; delete d.trafficAllocationSeed; }
-  if (d.status === 'ACTIVE') delete d.status;
-  if (d.killed === false) delete d.killed;
-  if (d.impressionsDisabled === false) delete d.impressionsDisabled;
-  if (d.prerequisites == null) delete d.prerequisites;
-  if (d.configurations && Object.keys(d.configurations).length === 0) delete d.configurations;
-  if (Array.isArray(d.sets) && d.sets.length === 0) delete d.sets;
-  delete d.algo; // not read by the evaluator
-  d.conditions = d.conditions.map(c => {
-    const nc = Object.assign({}, c);
-    nc.partitions = c.partitions.filter(p => p.size !== 0);
-    nc.matcherGroup = Object.assign({}, c.matcherGroup, {
-      matchers: c.matcherGroup.matchers.map(m => {
-        const nm = Object.assign({}, m);
-        MATCHER_DATA.forEach(k => { if (nm[k] == null) delete nm[k]; });
-        if (nm.negate === false) delete nm.negate;
-        if (nm.keySelector == null) delete nm.keySelector;
-        else if (nm.keySelector.attribute == null) nm.keySelector = { trafficType: nm.keySelector.trafficType };
-        return nm;
-      })
-    });
-    return nc;
-  });
-  return d;
-}
-
-function expand(d) {
-  const def = Object.assign({ status: 'ACTIVE', killed: false, impressionsDisabled: false, trafficAllocation: 100, algo: 2, configurations: {}, sets: [], prerequisites: null }, d);
-  def.conditions = d.conditions.map(c => Object.assign({}, c, {
-    matcherGroup: Object.assign({}, c.matcherGroup, {
-      matchers: c.matcherGroup.matchers.map(m => {
-        const nm = Object.assign({ keySelector: null, negate: false }, m);
-        MATCHER_DATA.forEach(k => { if (!(k in nm)) nm[k] = null; });
-        if (nm.keySelector && !('attribute' in nm.keySelector)) nm.keySelector = Object.assign({ attribute: null }, nm.keySelector);
-        return nm;
-      })
-    })
-  }));
-  return def;
-}
-
 // ---------- main ----------
 (async () => {
   const definitions = fixture.ff.d;
@@ -120,7 +73,7 @@ function expand(d) {
   storage.segments.resetSegments(fixture.memberships.ms);
   storage.largeSegments.resetSegments(fixture.memberships.ls);
   await storage.save();
-  const baselineBlob = wrapper.cache[PREFIX];
+  const sdkBlob = wrapper.cache[PREFIX];
 
   // Sanity: a no-op update must not write again (FME-22814)
   let writes = 0;
@@ -129,72 +82,50 @@ function expand(d) {
   await storage.save();
   wrapper.setItem = origSet;
 
-  // 2. Build prototype blobs from the baseline one
-  const parsed = JSON.parse(baselineBlob);
-  const isDefKey = (k) => k.startsWith(PREFIX + '.split.') || k.startsWith(PREFIX + '.rbsegment.');
-  const mapDefs = (fn) => { const o = {}; for (const k in parsed) o[k] = isDefKey(k) ? fn(parsed[k]) : parsed[k]; return o; };
+  // 2. Legacy format: same cache, with the original (uncompacted) definitions
+  const byKey = {};
+  definitions.forEach(d => { byKey[PREFIX + '.split.' + d.name] = d; });
+  fixture.rbs.d.forEach(d => { byKey[PREFIX + '.rbsegment.' + d.name] = d; });
+  const parsed = JSON.parse(sdkBlob);
+  const legacy = {};
+  Object.keys(parsed).forEach(k => { legacy[k] = byKey[k] ? JSON.stringify(byKey[k]) : parsed[k]; });
+  const legacyBlob = JSON.stringify(legacy);
 
-  const variants = {
-    'baseline (double-encoded)': { blob: baselineBlob, single: false, compact: false },
-    'single-encoded': { blob: JSON.stringify(mapDefs(v => JSON.parse(v))), single: true, compact: false },
-    'compact, double-encoded': { blob: JSON.stringify(mapDefs(v => JSON.stringify(compact(JSON.parse(v))))), single: false, compact: true },
-    'compact + single-encoded': { blob: JSON.stringify(mapDefs(v => compact(JSON.parse(v)))), single: true, compact: true },
-  };
+  const variants = { 'legacy (uncompacted)': legacyBlob, 'compacted (this branch)': sdkBlob };
 
-  // Correctness of the prototype: expand(compact(def)) must equal the stored def, except for the
-  // only two intentionally lossy drops, which cannot change an evaluation result:
-  // - partitions with size 0 (never selected by the bucketing)
-  // - trafficAllocationSeed when trafficAllocation is 100 (only used when allocation < 100)
-  const assert = require('assert');
-  const normalize = (def) => {
-    const d = Object.assign({ algo: 2 }, def, {
-      conditions: def.conditions.map(c => Object.assign({}, c, { partitions: c.partitions.filter(p => p.size !== 0) }))
-    });
-    if (d.trafficAllocation === 100) delete d.trafficAllocationSeed;
-    return d;
-  };
-  for (const k in parsed) if (isDefKey(k)) {
-    const orig = JSON.parse(parsed[k]);
-    assert.deepStrictEqual(expand(compact(orig)), normalize(orig), 'round-trip failed for ' + k);
-  }
-
-  // 3. Measure
+  // 3. Measure, through the real SDK code path
+  const firstNames = names.slice(0, 50); // typical page load: only the flags the page evaluates are read
   const rows = [];
-  for (const [label, v] of Object.entries(variants)) {
-    const parseMs = timeSync(() => JSON.parse(v.blob));
+  for (const [label, blob] of Object.entries(variants)) {
+    const parseMs = timeSync(() => JSON.parse(blob));
 
-    // Warm load through the real SDK path only applies to the current format
-    const loadMs = v === variants['baseline (double-encoded)'] ? await timeAsync(async () => {
-      const s = createStorage(memoryWrapper({ [PREFIX]: v.blob }));
+    const loadMs = await timeAsync(async () => {
+      const s = createStorage(memoryWrapper({ [PREFIX]: blob }));
       await s.validateCache();
-    }) : undefined;
-
-    // Cost of reading every definition once after load (what evaluations and SDK_READY_FROM_CACHE pay)
-    const loaded = JSON.parse(v.blob);
-    const readAllMs = timeSync(() => {
-      for (let i = 0; i < names.length; i++) {
-        let def = loaded[PREFIX + '.split.' + names[i]];
-        if (!v.single) def = JSON.parse(def);
-        if (v.compact) def = expand(def);
-      }
     });
 
-    // Typical page load: only the flags the page evaluates are read (assumed 50 here)
-    const firstNames = names.slice(0, 50);
-    const pageLoadMs = timeSync(() => {
-      const l = JSON.parse(v.blob);
-      for (let i = 0; i < firstNames.length; i++) {
-        let def = l[PREFIX + '.split.' + firstNames[i]];
-        if (!v.single) def = JSON.parse(def);
-        if (v.compact) def = expand(def);
-      }
+    const pageLoadMs = await timeAsync(async () => {
+      const s = createStorage(memoryWrapper({ [PREFIX]: blob }));
+      await s.validateCache();
+      for (let i = 0; i < firstNames.length; i++) s.definitions.get(firstNames[i]);
     });
 
-    rows.push({ variant: label, 'parse + read 50 (ms)': +pageLoadMs.toFixed(1), 'size (MB)': +(v.blob.length / 1e6).toFixed(2), 'vs base': Math.round(100 * v.blob.length / baselineBlob.length) + '%', 'JSON.parse (ms)': +parseMs.toFixed(1), 'SDK load (ms)': loadMs === undefined ? '-' : +loadMs.toFixed(1), 'read all defs (ms)': +readAllMs.toFixed(1), 'parse + read all (ms)': +(parseMs + readAllMs).toFixed(1) });
+    const loaded = createStorage(memoryWrapper({ [PREFIX]: blob }));
+    await loaded.validateCache();
+    const readAllMs = timeSync(() => { for (let i = 0; i < names.length; i++) loaded.definitions.get(names[i]); });
+
+    rows.push({
+      variant: label,
+      'size (MB)': +(blob.length / 1e6).toFixed(2),
+      'vs legacy': Math.round(100 * blob.length / legacyBlob.length) + '%',
+      'JSON.parse (ms)': +parseMs.toFixed(1),
+      'SDK load (ms)': +loadMs.toFixed(1),
+      'load + read 50 (ms)': +pageLoadMs.toFixed(1),
+      'read all defs (ms)': +readAllMs.toFixed(1)
+    });
   }
 
   console.log(`Node ${process.version} | flags: ${definitions.length} | segments in memberships: ${fixture.memberships.ms.k.length} | runs: ${RUNS} (median)`);
   console.log(`No-op update writes (expect 0): ${writes}`);
-  console.log(`Escape chars (\\") in baseline blob: ${(baselineBlob.match(/\\"/g) || []).length.toLocaleString()}`);
   console.table(rows);
 })().catch(e => { console.error(e); process.exit(1); });
