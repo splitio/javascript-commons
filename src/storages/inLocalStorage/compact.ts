@@ -1,5 +1,6 @@
 import { IDefinition, IDefinitionCondition, IDefinitionMatcher, IRBSegment } from '../../dtos/types';
 import { objectAssign } from '../../utils/lang/objectAssign';
+import { treatmentsConditionIndex } from '../../sdkManager/treatmentsCondition';
 
 /**
  * Compaction of definitions and rule-based segments persisted by InLocalStorage, to reduce the size of the cache and
@@ -40,18 +41,8 @@ function compactMatcher(matcher: IDefinitionMatcher): IDefinitionMatcher {
   return result;
 }
 
-/**
- * Index of the condition from which the SDK manager collects the list of treatments: the first 'ROLLOUT' condition,
- * or the first condition if there is none. Its partitions are kept as is, including the ones with size 0.
- */
-function treatmentsConditionIndex(conditions: IDefinitionCondition[]) {
-  for (let i = 0; i < conditions.length; i++) {
-    if (conditions[i].conditionType === 'ROLLOUT') return i;
-  }
-  return 0;
-}
-
 function compactConditions(conditions: IDefinitionCondition[]): IDefinitionCondition[] {
+  // Partitions of the condition from which the SDK manager lists the treatments are kept as is, including the ones with size 0
   const keepPartitionsIndex = treatmentsConditionIndex(conditions);
 
   return conditions.map((condition, index) => {
