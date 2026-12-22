@@ -1,3 +1,6 @@
+2.13.3 (December 22, 2026)
+ - Updated the InLocalStorage cache to omit default values when persisting feature flag definitions and rule-based segments, reducing the cache size by around 40% and the time to load it on SDK initialization. Existing caches remain valid and are compacted as definitions are updated.
+
 2.13.2 (December 9, 2026)
  - Updated the InLocalStorage `wrapper` adapter to skip persisting the cache when there are no changes, reducing work on page load for large caches (e.g., IndexedDB or AsyncStorage wrappers).
 

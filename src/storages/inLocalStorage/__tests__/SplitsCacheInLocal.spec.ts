@@ -23,22 +23,26 @@ describe.each(storages)('SPLITS CACHE', (storage) => {
 
     cache.update([something, somethingElse], [], -1);
 
+    // `killed` is restored on read with its default value, since it is omitted when persisted
+    const somethingStored = { ...something, killed: false };
+    const somethingElseStored = { ...somethingElse, killed: false };
+
     let values = cache.getAll();
 
-    expect(values).toEqual([something, somethingElse]);
+    expect(values).toEqual([somethingStored, somethingElseStored]);
 
     cache.removeSplit(something.name);
 
     const splits = cache.getSplits([something.name, somethingElse.name]);
     expect(splits[something.name]).toEqual(null);
-    expect(splits[somethingElse.name]).toEqual(somethingElse);
+    expect(splits[somethingElse.name]).toEqual(somethingElseStored);
 
     values = cache.getAll();
 
-    expect(values).toEqual([somethingElse]);
+    expect(values).toEqual([somethingElseStored]);
 
     expect(cache.getSplit(something.name)).toEqual(null);
-    expect(cache.getSplit(somethingElse.name)).toEqual(somethingElse);
+    expect(cache.getSplit(somethingElse.name)).toEqual(somethingElseStored);
 
     expect(cache.getChangeNumber()).toBe(-1);
 
