@@ -1,6 +1,8 @@
 import { compactDefinition, compactRBSegment, expandDefinition } from '../compact';
 import { IDefinition, IRBSegment } from '../../../dtos/types';
 import { InLocalStorage } from '../index';
+import { KeyBuilderCS } from '../../KeyBuilderCS';
+import { validatePrefix } from '../../KeyBuilder';
 import { InMemoryStorageCSFactory } from '../../inMemory/InMemoryStorageCS';
 import { evaluateFeature } from '../../../evaluator';
 import { IEvaluation } from '../../../evaluator/types';
@@ -229,7 +231,7 @@ async function populate(storage: IStorageSync) {
   return storage;
 }
 
-describe.each([
+describe.each<[string, SplitIO.InLocalStorageOptions]>([
   ['localStorage', { prefix: 'compact_parity' }],
   ['storage wrapper', { prefix: 'compact_parity_wrapper', wrapper: createMemoryStorage() }],
 ])('Compacted definitions parity (%s)', (_, options) => {
@@ -239,11 +241,21 @@ describe.each([
     const expected = await populate(InMemoryStorageCSFactory(params));
     const actual = await populate(InLocalStorage(options)(params));
 
-    // Definitions are persisted compacted
-    const stored = JSON.stringify(compactDefinition(definitions[0]));
-    const compactedCount = definitions.filter(def => JSON.stringify(compactDefinition(def)).length < JSON.stringify(def).length).length;
-    expect(stored.length).toBeLessThan(JSON.stringify(definitions[0]).length);
-    expect(compactedCount).toBe(definitions.length);
+    // Definitions are persisted compacted: read the raw values from localStorage, or from the blob saved by the wrapper
+    const keyBuilder = new KeyBuilderCS(validatePrefix(options.prefix), 'some_key');
+    let readPersisted = (key: string) => localStorage.getItem(key);
+    if (options.wrapper) {
+      await actual.save!();
+      const blob = JSON.parse((await options.wrapper.getItem(validatePrefix(options.prefix)))!);
+      readPersisted = (key: string) => blob[key];
+    }
+    definitions.forEach(def => {
+      expect(readPersisted(keyBuilder.buildDefinitionKey(def.name))).toBe(JSON.stringify(compactDefinition(def)));
+      expect(JSON.stringify(compactDefinition(def)).length).toBeLessThan(JSON.stringify(def).length);
+    });
+    rbSegments.forEach(rbSegment => {
+      expect(readPersisted(keyBuilder.buildRBSegmentKey(rbSegment.name))).toBe(JSON.stringify(compactRBSegment(rbSegment)));
+    });
 
     let evaluations = 0;
     definitions.forEach(def => {
