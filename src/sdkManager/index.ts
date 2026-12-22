@@ -1,6 +1,6 @@
 import { objectAssign } from '../utils/lang/objectAssign';
 import { thenable } from '../utils/promise/thenable';
-import { find } from '../utils/lang';
+import { treatmentsConditionIndex } from './treatmentsCondition';
 import { validateSplit, validateSplitExistence, validateIfOperational } from '../utils/inputValidation';
 import { ISplitsCacheAsync, ISplitsCacheSync } from '../storages/types';
 import { ISdkReadinessManager } from '../readiness/types';
@@ -11,12 +11,8 @@ import { isConsumerMode } from '../utils/settingsValidation/mode';
 import { SPLIT_FN_LABEL, SPLITS_FN_LABEL, NAMES_FN_LABEL } from '../utils/constants';
 
 function collectTreatments(splitObject: ISplit) {
-  const conditions = splitObject.conditions;
-  // Rollout conditions are supposed to have the entire partitions list, so we find the first one.
-  let allTreatmentsCondition = find(conditions, (cond) => cond.conditionType === 'ROLLOUT');
-  // Localstorage mode could fall into a no rollout conditions state. Take the first condition in that case.
-  if (!allTreatmentsCondition) allTreatmentsCondition = conditions[0];
-  // Then extract the treatments from the partitions
+  const allTreatmentsCondition = splitObject.conditions[treatmentsConditionIndex(splitObject.conditions)];
+  // Extract the treatments from the partitions
   return allTreatmentsCondition ? allTreatmentsCondition.partitions!.map(v => v.treatment) : [];
 }
 
