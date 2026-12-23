@@ -7,6 +7,7 @@ import { usesSegments } from '../AbstractDefinitionsCacheSync';
 import { KeyBuilderCS } from '../KeyBuilderCS';
 import { IRBSegmentsCacheSync, StorageAdapter } from '../types';
 import { LOG_PREFIX } from './constants';
+import { compactRBSegment } from './compact';
 
 export class RBSegmentsCacheInLocal implements IRBSegmentsCacheSync {
 
@@ -56,7 +57,7 @@ export class RBSegmentsCacheInLocal implements IRBSegmentsCacheSync {
 
     if (previous && previous.changeNumber >= rbSegment.changeNumber) return false;
 
-    this.storage.setItem(rbSegmentKey, JSON.stringify(rbSegment));
+    this.storage.setItem(rbSegmentKey, JSON.stringify(compactRBSegment(rbSegment)));
 
     let usesSegmentsDiff = 0;
     if (previous && usesSegments(previous)) usesSegmentsDiff--;

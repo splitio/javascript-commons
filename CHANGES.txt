@@ -1,3 +1,6 @@
+3.4.1 (December 23, 2026)
+ - Updated the InLocalStorage cache to omit default values when persisting feature flag definitions and rule-based segments, reducing the cache size by around 40% and the time to load it on SDK initialization. Existing caches remain valid and are compacted as definitions are updated.
+
 3.4.0 (December 10, 2026)
  - Added `pause` and `resume` methods to the PushManager, to close the streaming connection while the SDK shouldn't use the network (e.g., when a React Native app is in background), independently of the SDK lifecycle (`start` and `stop` methods). If the PushManager is paused, `start` is deferred until `resume` is called, avoiding a race condition where the SDK connected to streaming when instantiated while the app was in background.
  - Bugfix - Fixed the PushManager to ignore retryable errors after being stopped or paused, to not schedule a reconnection nor fall back to polling.

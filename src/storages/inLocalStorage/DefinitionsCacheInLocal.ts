@@ -7,6 +7,7 @@ import { LOG_PREFIX } from './constants';
 import { ISettings } from '../../types';
 import { setToArray } from '../../utils/lang/sets';
 import { StorageAdapter } from '../types';
+import { compactDefinition } from './compact';
 
 /**
  * Changes accumulated in memory while applying an update, so that each flag set and counter delta is written once at the end of the update.
@@ -113,7 +114,7 @@ export class DefinitionsCacheInLocal extends AbstractDefinitionsCacheSync {
       this.removeFromSets(previousDefinition.name, previousDefinition.sets, batch);
     }
 
-    this.storage.setItem(definitionKey, JSON.stringify(definition));
+    this.storage.setItem(definitionKey, JSON.stringify(compactDefinition(definition)));
 
     this.updateCounts(definition, batch, 1);
     this.addToSets(definition, batch);
@@ -135,7 +136,7 @@ export class DefinitionsCacheInLocal extends AbstractDefinitionsCacheSync {
 
   get(name: string): IDefinition | null {
     const item = this.storage.getItem(this.keys.buildDefinitionKey(name));
-    return item && JSON.parse(item);
+    return item ? JSON.parse(item) : null;
   }
 
   setChangeNumber(changeNumber?: number): boolean {
