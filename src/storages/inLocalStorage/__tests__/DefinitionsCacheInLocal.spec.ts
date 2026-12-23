@@ -23,26 +23,22 @@ describe.each(storages)('DEFINITIONS CACHE', (storage) => {
 
     cache.update([something, somethingElse], [], -1);
 
-    // `killed` is restored on read with its default value, since it is omitted when persisted
-    const somethingStored = { ...something, killed: false };
-    const somethingElseStored = { ...somethingElse, killed: false };
-
     let values = cache.getAll();
 
-    expect(values).toEqual([somethingStored, somethingElseStored]);
+    expect(values).toEqual([something, somethingElse]);
 
     cache.remove(something.name);
 
     const definitions = cache.getMany([something.name, somethingElse.name]);
     expect(definitions[something.name]).toEqual(null);
-    expect(definitions[somethingElse.name]).toEqual(somethingElseStored);
+    expect(definitions[somethingElse.name]).toEqual(somethingElse);
 
     values = cache.getAll();
 
-    expect(values).toEqual([somethingElseStored]);
+    expect(values).toEqual([somethingElse]);
 
     expect(cache.get(something.name)).toEqual(null);
-    expect(cache.get(somethingElse.name)).toEqual(somethingElseStored);
+    expect(cache.get(somethingElse.name)).toEqual(somethingElse);
 
     expect(cache.getChangeNumber()).toBe(-1);
 

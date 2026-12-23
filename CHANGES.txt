@@ -1,4 +1,4 @@
-3.4.1 (December 22, 2026)
+3.4.1 (December 23, 2026)
  - Updated the InLocalStorage cache to omit default values when persisting feature flag definitions and rule-based segments, reducing the cache size by around 40% and the time to load it on SDK initialization. Existing caches remain valid and are compacted as definitions are updated.
 
 3.4.0 (December 10, 2026)

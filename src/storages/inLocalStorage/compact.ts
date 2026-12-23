@@ -7,8 +7,7 @@ import { treatmentsConditionIndex } from '../../sdkManager/treatmentsCondition';
  * the cost of parsing it on page load (FME-22845).
  *
  * Fields with default or empty values are omitted on write, since all their readers (evaluator, SDK manager, flag sets
- * and counters) handle them as absent. The only exception is `killed`, a required field returned as is by the SDK manager,
- * which is restored on read by `expandDefinition`.
+ * and counters) handle them as absent.
  */
 
 const MATCHER_DATA_KEYS: Array<keyof IDefinitionMatcher> = [
@@ -81,11 +80,6 @@ export function compactDefinition(definition: IDefinition): IDefinition {
   if (result.conditions) result.conditions = compactConditions(result.conditions);
 
   return result;
-}
-
-export function expandDefinition(definition: IDefinition): IDefinition {
-  if (definition.killed === undefined) definition.killed = false;
-  return definition;
 }
 
 export function compactRBSegment(rbSegment: IRBSegment): IRBSegment {

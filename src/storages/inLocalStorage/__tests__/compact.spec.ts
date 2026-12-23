@@ -1,4 +1,4 @@
-import { compactDefinition, compactRBSegment, expandDefinition } from '../compact';
+import { compactDefinition, compactRBSegment } from '../compact';
 import { IDefinition, IRBSegment } from '../../../dtos/types';
 import { InLocalStorage } from '../index';
 import { KeyBuilderCS } from '../../KeyBuilderCS';
@@ -120,11 +120,6 @@ describe('compactDefinition', () => {
     const copy = JSON.parse(JSON.stringify(def));
     compactDefinition(def);
     expect(def).toEqual(copy);
-  });
-
-  test('expandDefinition restores `killed`, which is required and returned as is by the SDK manager', () => {
-    expect(expandDefinition(compactDefinition(definition())).killed).toBe(false);
-    expect(expandDefinition(compactDefinition(definition({ killed: true }))).killed).toBe(true);
   });
 
   test('compactRBSegment omits default and empty values', () => {

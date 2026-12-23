@@ -5,11 +5,11 @@ import { hash64 } from '../murmur3_64';
 import { readCSV } from '../../../__tests__/testUtils/csv';
 
 [
-  'murmur3-sample-v4.csv',
-  'murmur3-sample-v3.csv',
-  'murmur3-sample-data-v2.csv',
-  'murmur3-sample-data-non-alpha-numeric-v2.csv',
-  'murmur3-sample-double-treatment-users.csv'
+  'murmur3-sample-v4.csv', // 1126 lines
+  'murmur3-sample-v3.csv', // 1126 lines
+  'murmur3-sample-data-v2.csv', // 100000 lines
+  'murmur3-sample-data-non-alpha-numeric-v2.csv', // 99923 lines
+  'murmur3-sample-double-treatment-users.csv' // 500 lines
 ].forEach(filename => {
 
   test('MURMUR3 32 / validate hashing behavior using sample data', async () => {

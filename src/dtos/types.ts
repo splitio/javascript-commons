@@ -226,7 +226,7 @@ export interface IDefinition extends TargetingEntity {
     n: string,
     ts: string[]
   }[];
-  killed: boolean;
+  killed?: boolean;
   defaultTreatment: string;
   seed: number;
   trafficAllocation?: number;
