@@ -224,7 +224,7 @@ export interface ISplit {
     n: string,
     ts: string[]
   }[]
-  killed: boolean,
+  killed?: boolean,
   defaultTreatment: string,
   trafficTypeName: string,
   seed: number,

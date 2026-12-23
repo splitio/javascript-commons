@@ -7,7 +7,7 @@ import { LOG_PREFIX } from './constants';
 import { ISettings } from '../../types';
 import { setToArray } from '../../utils/lang/sets';
 import { StorageAdapter } from '../types';
-import { compactSplit, expandSplit } from './compact';
+import { compactSplit } from './compact';
 
 /**
  * Changes accumulated in memory while applying an update, so that each flag set and counter delta is written once at the end of the update.
@@ -135,7 +135,7 @@ export class SplitsCacheInLocal extends AbstractSplitsCacheSync {
 
   getSplit(name: string): ISplit | null {
     const item = this.storage.getItem(this.keys.buildSplitKey(name));
-    return item ? expandSplit(JSON.parse(item)) : null;
+    return item ? JSON.parse(item) : null;
   }
 
   setChangeNumber(changeNumber: number): boolean {

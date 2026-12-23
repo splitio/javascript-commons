@@ -22,7 +22,7 @@ function objectToView(splitObject: ISplit | null): SplitIO.SplitView | null {
   return {
     name: splitObject.name,
     trafficType: splitObject.trafficTypeName,
-    killed: splitObject.killed,
+    killed: splitObject.killed === true,
     changeNumber: splitObject.changeNumber || 0,
     treatments: collectTreatments(splitObject),
     configs: splitObject.configurations || {},

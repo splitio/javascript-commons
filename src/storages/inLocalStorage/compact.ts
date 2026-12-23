@@ -7,8 +7,7 @@ import { treatmentsConditionIndex } from '../../sdkManager/treatmentsCondition';
  * the cost of parsing it on page load (FME-22845).
  *
  * Fields with default or empty values are omitted on write, since all their readers (evaluator, SDK manager, flag sets
- * and counters) handle them as absent. The only exception is `killed`, a required field returned as is by the SDK manager,
- * which is restored on read by `expandSplit`.
+ * and counters) handle them as absent.
  */
 
 const MATCHER_DATA_KEYS: Array<keyof ISplitMatcher> = [
@@ -81,11 +80,6 @@ export function compactSplit(split: ISplit): ISplit {
   if (result.conditions) result.conditions = compactConditions(result.conditions);
 
   return result;
-}
-
-export function expandSplit(split: ISplit): ISplit {
-  if (split.killed === undefined) split.killed = false;
-  return split;
 }
 
 export function compactRBSegment(rbSegment: IRBSegment): IRBSegment {

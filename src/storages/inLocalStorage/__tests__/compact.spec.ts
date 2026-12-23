@@ -1,4 +1,4 @@
-import { compactSplit, compactRBSegment, expandSplit } from '../compact';
+import { compactSplit, compactRBSegment } from '../compact';
 import { ISplit, IRBSegment } from '../../../dtos/types';
 import { InLocalStorage } from '../index';
 import { KeyBuilderCS } from '../../KeyBuilderCS';
@@ -120,11 +120,6 @@ describe('compactSplit', () => {
     const copy = JSON.parse(JSON.stringify(def));
     compactSplit(def);
     expect(def).toEqual(copy);
-  });
-
-  test('expandSplit restores `killed`, which is required and returned as is by the SDK manager', () => {
-    expect(expandSplit(compactSplit(definition())).killed).toBe(false);
-    expect(expandSplit(compactSplit(definition({ killed: true }))).killed).toBe(true);
   });
 
   test('compactRBSegment omits default and empty values', () => {
