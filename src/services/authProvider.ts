@@ -44,6 +44,13 @@ export interface IAuthProvider {
    * and by `serviceApi.fetchAuth` to force a credential/token refresh.
    */
   invalidate(): void;
+  /**
+   * Returns the scope of the current cached credential, mapped from its `organization` (`orgId`)
+   * and `project` (`projId`) claims, or `undefined` if there is no cached credential.
+   * Synchronous and non-fetching: it reads the cached credential reference once per call and
+   * never exposes the raw token or other claims.
+   */
+  currentCredentialScope(): Readonly<{ orgId?: unknown; projId?: unknown }> | undefined;
   stop(): void;
 }
 
@@ -130,6 +137,18 @@ export function authProviderFactory(settings: ISettings, splitHttpClient: ISplit
 
     invalidate() {
       cachedCredential = undefined;
+    },
+
+    currentCredentialScope() {
+      const credential = cachedCredential; // read the cached credential reference once per call
+      if (!credential) return undefined;
+      const decodedToken = credential.decodedToken as unknown as { organization?: unknown, project?: unknown } | undefined;
+      const scope: { orgId?: unknown, projId?: unknown } = {};
+      if (decodedToken) {
+        if (Object.prototype.hasOwnProperty.call(decodedToken, 'organization')) scope.orgId = decodedToken.organization;
+        if (Object.prototype.hasOwnProperty.call(decodedToken, 'project')) scope.projId = decodedToken.project;
+      }
+      return scope;
     },
 
     stop() {
