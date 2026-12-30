@@ -35,6 +35,11 @@ export type ISplitHttpClient = (url: string, options?: IRequestOptions, latencyT
 // @TODO: remove `newVersionHeader` and `useJwt` arguments when all service endpoints are migrated to the new auth mechanism
 export type ISecureSplitHttpClient = ((url: string, options?: IRequestOptions, latencyTracker?: (error?: NetworkError) => void, logErrorsAsInfo?: boolean, newVersionHeader?: boolean, useJwt?: boolean) => Promise<IResponse>) & { stop(): void }
 
+export type ICredentialScope = Readonly<{
+	orgId?: unknown;
+	projId?: unknown;
+}>
+
 export type IJwtCredential = {
 	token: string; // empty string ("") when `"pushEnabled": false`
 	decodedToken: IDecodedJWTToken
@@ -79,6 +84,7 @@ export interface IServiceApi {
 	getSdkAPIHealthCheck: IHealthCheckAPI
 	getEventsAPIHealthCheck: IHealthCheckAPI
 	fetchAuth: IFetchAuth
+	currentCredentialScope?(): ICredentialScope | undefined
 	fetchSplitChanges: IFetchDefinitionChanges
 	fetchSegmentChanges: IFetchSegmentChanges
 	fetchConfigs: IFetchDefinitionChanges

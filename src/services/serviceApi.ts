@@ -47,6 +47,10 @@ export function serviceApiFactory(
       return authProvider.credential(userMatchingKeys);
     },
 
+    currentCredentialScope() {
+      return authProvider.currentCredentialScope();
+    },
+
     // @TODO throw errors if health check requests fail, to log them in the Synchronizer
     getSdkAPIHealthCheck() {
       const url = `${urls.sdk}/api/version`;
