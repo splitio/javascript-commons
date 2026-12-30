@@ -6,10 +6,14 @@ import { objectAssign } from '../utils/lang/objectAssign';
 import { ITelemetryTracker } from '../trackers/types';
 import { SPLITS, IMPRESSIONS, IMPRESSIONS_COUNT, EVENTS, TELEMETRY, SEGMENT, MEMBERSHIPS } from '../utils/constants';
 import { ERROR_TOO_MANY_SETS } from '../logger/constants';
-import { authProviderFactory } from './authProvider';
+import { authProviderFactory, IAuthProvider } from './authProvider';
 import { secureSplitHttpClientFactory } from './secureSplitHttpClient';
 
 const noCacheHeaderOptions = { headers: { 'Cache-Control': 'no-cache' } };
+
+type IServiceApiWithScope = Omit<IServiceApi, 'currentCredentialScope'> & {
+  currentCredentialScope(): Readonly<{ orgId?: unknown; projId?: unknown }> | undefined;
+};
 
 /**
  * Factory of ServiceApi objects, which group the collection of HTTP endpoints used by the SDKs
@@ -22,7 +26,7 @@ export function serviceApiFactory(
   settings: ISettings,
   platform: Pick<IPlatform, 'getOptions' | 'getFetch'>,
   telemetryTracker: ITelemetryTracker,
-): IServiceApi {
+): IServiceApiWithScope {
 
   const urls = settings.urls;
   const filterQueryString = settings.sync.__splitFiltersValidation && settings.sync.__splitFiltersValidation.queryString;
@@ -33,7 +37,7 @@ export function serviceApiFactory(
   // Shared authProvider so that the SSE authentication (via `fetchAuth`,
   // used by `pushManager`) and every authenticated HTTP request to the Configs
   // API reuse the same cached credential instead of each fetching their own.
-  const authProvider = authProviderFactory(settings, splitHttpClient, telemetryTracker);
+  const authProvider: IAuthProvider = authProviderFactory(settings, splitHttpClient, telemetryTracker);
   const secureSplitHttpClient = secureSplitHttpClientFactory(splitHttpClient, authProvider);
 
   let initialAuth = true;
@@ -48,7 +52,7 @@ export function serviceApiFactory(
     },
 
     currentCredentialScope() {
-      return authProvider.currentCredentialScope();
+      return authProvider.currentCredentialScope?.();
     },
 
     // @TODO throw errors if health check requests fail, to log them in the Synchronizer

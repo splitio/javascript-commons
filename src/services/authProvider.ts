@@ -49,16 +49,22 @@ export interface IAuthProvider {
    * and `project` (`projId`) claims, or `undefined` if there is no cached credential.
    * Synchronous and non-fetching: it reads the cached credential reference once per call and
    * never exposes the raw token or other claims.
+   *
+   * Optional for structural compatibility with implementations that predate this accessor.
    */
-  currentCredentialScope(): Readonly<{ orgId?: unknown; projId?: unknown }> | undefined;
+  currentCredentialScope?(): Readonly<{ orgId?: unknown; projId?: unknown }> | undefined;
   stop(): void;
 }
+
+type IAuthProviderWithScope = Omit<IAuthProvider, 'currentCredentialScope'> & {
+  currentCredentialScope(): Readonly<{ orgId?: unknown; projId?: unknown }> | undefined;
+};
 
 /**
  * Factory of AuthProvider, which provides JWT credentials for authenticated HTTP requests.
  * Credentials are fetched lazily on demand, cached in memory, and retried with backoff on failure.
  */
-export function authProviderFactory(settings: ISettings, splitHttpClient: ISplitHttpClient, telemetryTracker: ITelemetryTracker): IAuthProvider {
+export function authProviderFactory(settings: ISettings, splitHttpClient: ISplitHttpClient, telemetryTracker: ITelemetryTracker): IAuthProviderWithScope {
 
   const { urls, log } = settings;
 

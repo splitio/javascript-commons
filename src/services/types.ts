@@ -82,8 +82,10 @@ export interface IServiceApi {
 	/**
 	 * Returns the scope (`orgId`/`projId`) of the current cached auth credential, or `undefined`
 	 * when no credential is cached. Synchronous and non-fetching.
+	 *
+	 * Optional for structural compatibility with implementations and mocks that predate this accessor.
 	 */
-	currentCredentialScope(): Readonly<{ orgId?: unknown; projId?: unknown }> | undefined
+	currentCredentialScope?(): Readonly<{ orgId?: unknown; projId?: unknown }> | undefined
 	fetchSplitChanges: IFetchDefinitionChanges
 	fetchSegmentChanges: IFetchSegmentChanges
 	fetchConfigs: IFetchDefinitionChanges

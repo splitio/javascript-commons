@@ -10,6 +10,10 @@ import { fetchAuthFactory } from './fetchAuth';
 
 const noCacheHeaderOptions = { headers: { 'Cache-Control': 'no-cache' } };
 
+type IServiceApiWithScope = Omit<IServiceApi, 'currentCredentialScope'> & {
+  currentCredentialScope(): Readonly<{ orgId?: unknown; projId?: unknown }> | undefined;
+};
+
 function userKeyToQueryParam(userKey: string) {
   return 'users=' + encodeURIComponent(userKey); // no need to check availability of `encodeURIComponent`, since it is a global highly supported.
 }
@@ -26,7 +30,7 @@ export function splitApiFactory(
   settings: ISettings,
   platform: Pick<IPlatform, 'getOptions' | 'getFetch'>,
   telemetryTracker: ITelemetryTracker
-): IServiceApi {
+): IServiceApiWithScope {
 
   const urls = settings.urls;
   const filterQueryString = settings.sync.__splitFiltersValidation && settings.sync.__splitFiltersValidation.queryString;
