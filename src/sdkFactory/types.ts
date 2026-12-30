@@ -89,7 +89,7 @@ export interface ISdkFactoryParams {
 
   // Factory of ServiceApi (HTTP Client Service).
   // It is not required when providing an asynchronous storage or offline SyncManager
-  serviceApiFactory?: typeof serviceApiFactory,
+  serviceApiFactory?: (...args: Parameters<typeof serviceApiFactory>) => IServiceApi,
 
   // SyncManager factory.
   // Not required when providing an asynchronous storage (consumer mode), but required in standalone mode to avoid SDK timeout.

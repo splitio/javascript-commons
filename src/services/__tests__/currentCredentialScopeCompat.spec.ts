@@ -6,6 +6,7 @@ import { splitApiFactory } from '../splitApi';
 import { ISettings } from '../../types';
 import { settingsServiceApi } from '../../utils/settingsValidation/__tests__/settings.mocks';
 import { makeJwtCredential } from '../../__tests__/testUtils/jwt';
+import { ISdkFactoryParams } from '../../sdkFactory/types';
 
 type ExpectedCredentialScope = Readonly<{ orgId?: unknown; projId?: unknown }> | undefined;
 type ExpectedCredentialScopeAccessor = () => ExpectedCredentialScope;
@@ -31,6 +32,11 @@ const legacyAuthProvider: IAuthProvider = {
 };
 const legacyServiceApiCore: Omit<IServiceApi, 'currentCredentialScope'> = {} as Omit<IServiceApi, 'currentCredentialScope'>;
 const legacyServiceApi: IServiceApi = legacyServiceApiCore;
+// Legacy custom factories typed as returning IServiceApi (without the required accessor) remain assignable.
+const legacyCustomServiceApiFactory: (...args: Parameters<typeof serviceApiFactory>) => IServiceApi = () => legacyServiceApi;
+const legacySdkFactoryParams: Pick<ISdkFactoryParams, 'serviceApiFactory'> = {
+  serviceApiFactory: legacyCustomServiceApiFactory
+};
 
 const telemetryTrackerMock = { trackHttp: jest.fn(() => () => { }) } as any;
 
@@ -67,6 +73,10 @@ describe('credential scope structural compatibility', () => {
     expect('currentCredentialScope' in legacyServiceApi).toBe(false);
     expect(legacyServiceApi.currentCredentialScope).toBeUndefined();
     expect(() => legacyServiceApi.currentCredentialScope?.()).not.toThrow();
+  });
+
+  test('legacy custom serviceApiFactory returning IServiceApi is assignable via ISdkFactoryParams', () => {
+    expect(legacySdkFactoryParams.serviceApiFactory).toBe(legacyCustomServiceApiFactory);
   });
 
   test('serviceApiFactory returns undefined without throwing when the auth provider lacks the accessor', async () => {
