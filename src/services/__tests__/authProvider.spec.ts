@@ -506,6 +506,14 @@ describe('authProviderFactory', () => {
 
         const scope = provider.currentCredentialScope()!;
         expect(scope).toEqual(cases[i].expected);
+        if (cases[i].container === ownUndefined) {
+          expect(Object.prototype.hasOwnProperty.call(scope, 'orgId')).toBe(true);
+          const descriptor = Object.getOwnPropertyDescriptor(scope, 'orgId');
+          expect(descriptor).toBeDefined();
+          expect(Object.prototype.hasOwnProperty.call(descriptor!, 'value')).toBe(true);
+          expect(descriptor!.value).toBeUndefined();
+          expect(scope.orgId).toBeUndefined();
+        }
         expect(Object.isFrozen(scope)).toBe(true);
         expect(splitHttpClient).toHaveBeenCalledTimes(1);
       }

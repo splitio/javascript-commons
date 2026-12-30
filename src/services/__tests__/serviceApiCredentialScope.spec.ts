@@ -1,6 +1,6 @@
 import { serviceApiFactory } from '../serviceApi';
 import { splitApiFactory } from '../splitApi';
-import { ICredentialScope, IServiceApi } from '../types';
+import { IServiceApi } from '../types';
 import { ISettings } from '../../types';
 import { ITelemetryTracker } from '../../trackers/types';
 import { sdkLifecycleFactory } from '../../sdkClient/sdkLifecycle';
@@ -229,13 +229,14 @@ describe('serviceApiFactory currentCredentialScope', () => {
 
   test('has the exact optional zero-argument readonly TypeScript contract', () => {
     type ScopeAccessor = NonNullable<IServiceApi['currentCredentialScope']>;
+    type ExpectedScope = Readonly<{ orgId?: unknown; projId?: unknown }>;
     type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;
     type Assert<T extends true> = T;
-    const returnType: Assert<Equal<ReturnType<ScopeAccessor>, ICredentialScope | undefined>> = true;
+    const returnType: Assert<Equal<ReturnType<ScopeAccessor>, ExpectedScope | undefined>> = true;
     const parameterType: Assert<Equal<Parameters<ScopeAccessor>, []>> = true;
     const parameters: Parameters<ScopeAccessor> = [];
     const validGuard = (service: IServiceApi) => service.currentCredentialScope ? service.currentCredentialScope() : undefined;
-    const invalidUsage = (service: IServiceApi, scope: ICredentialScope) => {
+    const invalidUsage = (service: IServiceApi, scope: ExpectedScope) => {
       const accessor = service.currentCredentialScope!;
       // @ts-expect-error The capability takes no arguments.
       accessor('unexpected');

@@ -21,6 +21,13 @@ const CONTROLS = new Set([
   'throwing-then',
   'unexpected-value'
 ]);
+const ROOT_ENTRY_DIGESTS = {
+  'cjs/index.js': '824d4ec770389834959bb2e59f6d90392fcad6989f8c8255a70e4fc442d1c411',
+  'esm/index.js': 'e601db130d9325fa54f286260b206abdfcc479eab1310389da4c6c60a0227d87',
+  'src/index.ts': '24fe882b2cd114f91d412b9a588b1f0cc4823c764e9f263e82717d69615aa582',
+  'types/index.d.ts': '92ae90183150e2ec23a22262abe37a323846ef008a22f9498e18ec64c53f22e4',
+  'types/splitio.d.ts': '928933e032a94945525aca9ac10a270d14d1cfd139daab3444e68f34cc5587b9'
+};
 
 function check(condition, message) {
   if (!condition) throw new Error(message);
@@ -114,7 +121,7 @@ function inspectPackage(consumerRoot, tarball, expectedSha) {
   check(/^[a-f0-9]{64}$/.test(expectedSha), 'invalid digest argument');
   check(digest(tarball) === expectedSha, 'tarball digest mismatch');
   const consumerManifest = path.join(consumerRoot, 'package.json');
-  check(fs.isFileSync(consumerManifest), 'consumer manifest missing');
+  check(fs.statSync(consumerManifest).isFile(), 'consumer manifest missing');
   const consumerRequire = createRequire(consumerManifest);
   const manifestPath = consumerRequire.resolve(`${PACKAGE_NAME}/package.json`);
   const packageRoot = path.dirname(manifestPath);
@@ -128,8 +135,10 @@ function inspectPackage(consumerRoot, tarball, expectedSha) {
   check(manifest.types === 'types', 'types entry changed');
   check(manifest.sideEffects === false, 'sideEffects changed');
   check(!Object.prototype.hasOwnProperty.call(manifest, 'exports'), 'exports map added');
-  ['cjs', 'esm', 'src', 'types'].forEach(entry => check(manifest.files.includes(entry), `files entry missing: ${entry}`));
-  check(manifest.dependencies && manifest.dependencies.tslib, 'tslib dependency missing');
+  assert.deepEqual([...manifest.files].sort(), ['CHANGES.txt', 'CONTRIBUTORS-GUIDE.md', 'LICENSE', 'README.md', 'cjs', 'esm', 'src', 'types'].sort(), 'package files changed');
+  assert.deepEqual(manifest.dependencies, { '@types/node': '>=14.0.0', tslib: '^2.3.1' }, 'runtime dependencies changed');
+  assert.deepEqual(manifest.peerDependencies, { 'bloom-filters': '^3.0.0', ioredis: '^4.28.0 || ^5.0.0 || ^6.0.0', 'node-fetch': '^2.7.0' }, 'peer dependencies changed');
+  check(!Object.prototype.hasOwnProperty.call(manifest, 'optionalDependencies'), 'optional dependencies added');
   return { consumerRequire, packageRoot, manifest };
 }
 
@@ -144,6 +153,8 @@ function inspectTarball(tarball) {
     'package/src/services/types.ts'
   ].forEach(entry => check(files.has(entry), `packed file missing: ${entry}`));
   check(!files.has('package/scripts/check-credential-scope-package.cjs'), 'test checker was packaged');
+  const declarations = [...files].filter(entry => entry.startsWith('package/types/') && entry.endsWith('.d.ts'));
+  assert.deepEqual(declarations.sort(), ['package/types/index.d.ts', 'package/types/splitio.d.ts'], 'root declarations changed');
 }
 
 function installControl(serviceModule, mode, counters) {
@@ -416,7 +427,12 @@ async function main() {
   const { consumerRequire, packageRoot } = inspectPackage(consumerRoot, tarball, expectedSha);
   const servicePath = consumerRequire.resolve(`${PACKAGE_NAME}/cjs/services/serviceApi`);
   ['esm/services/serviceApi.js', 'src/services/serviceApi.ts', 'src/services/types.ts'].forEach(entry => {
-    check(fs.isFileSync(path.join(packageRoot, entry)), `installed file missing: ${entry}`);
+    check(fs.statSync(path.join(packageRoot, entry)).isFile(), `installed file missing: ${entry}`);
+  });
+  Object.entries(ROOT_ENTRY_DIGESTS).forEach(([entry, expectedDigest]) => {
+    const entryPath = path.join(packageRoot, entry);
+    check(fs.statSync(entryPath).isFile(), `installed root entry missing: ${entry}`);
+    check(digest(entryPath) === expectedDigest, `root entry changed: ${entry}`);
   });
   const serviceModule = consumerRequire(servicePath);
   check(typeof serviceModule.serviceApiFactory === 'function', 'service factory missing');
