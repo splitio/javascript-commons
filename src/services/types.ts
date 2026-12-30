@@ -79,6 +79,11 @@ export interface IServiceApi {
 	getSdkAPIHealthCheck: IHealthCheckAPI
 	getEventsAPIHealthCheck: IHealthCheckAPI
 	fetchAuth: IFetchAuth
+	/**
+	 * Returns the scope (`orgId`/`projId`) of the current cached auth credential, or `undefined`
+	 * when no credential is cached. Synchronous and non-fetching.
+	 */
+	currentCredentialScope(): Readonly<{ orgId?: unknown; projId?: unknown }> | undefined
 	fetchSplitChanges: IFetchDefinitionChanges
 	fetchSegmentChanges: IFetchSegmentChanges
 	fetchConfigs: IFetchDefinitionChanges

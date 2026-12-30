@@ -43,6 +43,11 @@ export function splitApiFactory(
       return splitHttpClient(url, undefined, telemetryTracker.trackHttp(TOKEN));
     }),
 
+    currentCredentialScope() {
+      // This legacy service API caches no credential: fetchAuth fetches /v2/auth on each call.
+      return undefined;
+    },
+
     // @TODO throw errors if health check requests fail, to log them in the Synchronizer
     getSdkAPIHealthCheck() {
       const url = `${urls.sdk}/version`;

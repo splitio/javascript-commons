@@ -2,6 +2,7 @@
 import { splitApiFactory } from '../splitApi';
 import { ISettings } from '../../types';
 import { settingsServiceApi } from '../../utils/settingsValidation/__tests__/settings.mocks';
+import { makeJwtCredential } from '../../__tests__/testUtils/jwt';
 
 const settingsWithRuntime = { ...settingsServiceApi, runtime: { ip: 'ip', hostname: 'hostname' } } as ISettings;
 const settingsWithSets = { ...settingsServiceApi, validateFilters: true, sync: { __splitFiltersValidation: { queryString: '&testFlagQueryString' }, flagSpecVersion: '1.1' } } as ISettings;
@@ -118,6 +119,20 @@ describe('serviceApi', () => {
     serviceApi.postTestImpressionsBulk('fake-body', newHeaders);
     assertHeaders(expectedHeaders, fetchMock.mock.calls[1][1].headers);
     expect(fetchMock.mock.calls[1][1].headers['SplitSDKImpressionsMode']).toBe(settingsWithRuntime.sync.impressionsMode);
+  });
+
+  test('currentCredentialScope returns undefined before and after fetchAuth, making no fetch by itself', async () => {
+    const fetchMock = jest.fn(() => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(makeJwtCredential(3600, { organization: 'org-123', project: 'proj-456' })), text: () => Promise.resolve('') }));
+    const serviceApi = splitApiFactory(settingsServiceApi, { getFetch: () => fetchMock }, telemetryTrackerMock);
+
+    expect(serviceApi.currentCredentialScope()).toBeUndefined();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await serviceApi.fetchAuth();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    expect(serviceApi.currentCredentialScope()).toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   test('performs APIs health service check', (done) => {
