@@ -1,3 +1,6 @@
+3.5.0-rc.0 (December 30, 2026)
+ - Added `currentCredentialScope()` to the auth provider and service API, which returns the `orgId` and `projId` claims of the current cached credential.
+
 3.4.1 (December 23, 2026)
  - Updated the InLocalStorage cache to omit default values when persisting feature flag definitions and rule-based segments, reducing the cache size by around 40% and the time to load it on SDK initialization. Existing caches remain valid and are compacted as definitions are updated.
 
